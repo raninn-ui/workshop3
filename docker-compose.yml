@@ -1,0 +1,74 @@
+services:
+  gitea:
+    image: gitea/gitea:latest
+    container_name: gitea
+    environment:
+      - USER_UID=1000
+      - USER_GID=1000
+    volumes:
+      - ./gitea/data:/data
+    ports:
+      - "3000:3000"
+      - "222:22"
+    restart: unless-stopped
+    networks:
+      - devops-net
+
+  woodpecker-server:
+    image: woodpeckerci/woodpecker-server:latest
+    container_name: woodpecker-server
+    environment:
+      - WOODPECKER_OPEN=true
+      - WOODPECKER_GITEA=true
+      - WOODPECKER_GITEA_URL=http://host.docker.internal:3000
+      - WOODPECKER_ADMIN=devops
+      - WOODPECKER_AGENT_SECRET=mysecret
+      - WOODPECKER_SERVER_ADDR=:8000
+      - WOODPECKER_HOST=http://localhost:8000
+    ports:
+      - "8000:8000"
+    depends_on:
+      - gitea
+    restart: unless-stopped
+    networks:
+      - devops-net
+    volumes:
+      - ./woodpecker/data:/var/lib/woodpecker
+
+  woodpecker-agent:
+    image: woodpeckerci/woodpecker-agent:latest
+    container_name: woodpecker-agent
+    environment:
+      - WOODPECKER_SERVER=woodpecker-server:8000
+      - WOODPECKER_AGENT_SECRET=mysecret
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    depends_on:
+      - woodpecker-server
+    restart: unless-stopped
+    networks:
+      - devops-net
+
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: prometheus
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml
+    ports:
+      - "9090:9090"
+    networks:
+      - devops-net
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:latest
+    container_name: grafana
+    ports:
+      - "3001:3000"
+    networks:
+      - devops-net
+    restart: unless-stopped
+
+networks:
+  devops-net:
+    driver: bridge

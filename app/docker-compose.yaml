@@ -1,0 +1,7 @@
+version: "3.9"
+
+services:
+  web:
+    image: localhost:5000/sample-service:latest
+    ports:
+      - "8085:8085"
